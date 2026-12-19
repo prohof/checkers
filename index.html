@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Шашки</title>
+<meta name="description" content="Игра в русские шашки в браузере. Можно играть против компьютера с тремя уровнями сложности или вдвоём на одном экране, есть поддавки и сохранение партии. Тёмная деревянная доска, обязательное взятие, дамки. Похожа на классические настольные шашки.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+<h1>Шашки</h1>
+<main id="menu">
+ <div class="tabs" role="tablist">
+  <button class="tab active" data-tab="play" role="tab" aria-selected="true">Обычная игра</button>
+  <button class="tab" data-tab="tour" role="tab" aria-selected="false">Турниры</button>
+ </div>
+ <div id="tab-play">
+  <p>Выберите режим игры</p>
+  <button class="main" data-play="bot,2">Против бота: лёгкий</button>
+  <button class="main" data-play="bot,4">Против бота: средний</button>
+  <button class="main" data-play="bot,6">Против бота: сложный</button>
+  <button class="main" data-play="friend">Вдвоём на одном экране</button>
+  <button class="main" id="resume" hidden>Продолжить партию</button>
+ </div>
+ <div id="tab-tour" hidden>
+  <p>Серия партий против бота до N побед</p>
+  <div class="trow">
+   <button class="main" data-tour="2">До 2 побед</button>
+   <button class="main" data-tour="3">До 3 побед</button>
+   <button class="main" data-tour="5">До 5 побед</button>
+  </div>
+  <div id="trophies" hidden></div>
+ </div>
+ <p class="opt">Ваша сторона против бота:
+  <button class="sidebtn active" data-side="w">Белые</button>
+  <button class="sidebtn" data-side="b">Чёрные</button>
+ </p>
+ <label class="opt chk"><input type="checkbox" id="freebie"> Бот-простак: может не бить, если взятие невыгодно</label>
+ <label class="opt chk"><input type="checkbox" id="give"> Поддавки: побеждает тот, кто первым не сможет ходить</label>
+ <button id="rules">Правила</button>
+ <div id="rulebox" hidden>
+  <p>Белые ходят первыми. Шашка ходит вперёд по диагонали на одну клетку.</p>
+  <p>Взятие обязательно. Бить можно вперёд и назад, а серию взятий нужно пройти по полям по очереди: каждый прыжок — отдельный клик, развилку вы выбираете сами. Клик мимо полей боя или Esc отменяет незаконченную серию.</p>
+  <p>Побитые шашки до конца хода остаются «призраками» и продолжают держать свои клетки — перепрыгнуть «призрака» нельзя.</p>
+  <p>Дошла до последней горизонтали — стала дамкой. Дамка ходит на любое расстояние по диагонали. Первое взятие она делает с любого расстояния, а дальше в серии бьёт только шашки вплотную или через 1 пустую клетку.</p>
+  <p>Проигрывает тот, у кого не осталось ходов.</p>
+  <p>«Поддавки» — всё как обычно, но побеждает тот, кто первым не сможет сделать ход. Взятие всё равно обязательно.</p>
+ </div>
+</main>
+<div id="game" hidden>
+<div class="bar">
+ <input type="hidden" id="mode" value="bot"><input type="hidden" id="lvl" value="4"><input type="hidden" id="side" value="w">
+ <button id="new">Новая игра</button><button id="tomenu">Меню</button><button id="resign">Сдаться</button>
+</div>
+<div id="score" role="status"></div>
+<div id="status" role="status"></div>
+<div id="board"></div>
+<small>Белые ходят первыми. Взятие обязательно. Для серии взятий нажимайте на поля по очереди.</small>
+<div id="over" hidden>
+ <div class="opanel">
+  <p id="overtxt"></p>
+  <p id="overmatch" hidden></p>
+  <div class="trow"><button class="main" id="overnew">Новая игра</button><button id="overmenu">В меню</button></div>
+ </div>
+</div>
+</div>
+<script src="js/core/rules.js"></script>
+<script src="js/bot/ai.js"></script>
+<script src="js/game/game.js"></script>
+<script src="js/ui/ui.js"></script>
+</body>
+</html>

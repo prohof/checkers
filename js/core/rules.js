@@ -7,10 +7,9 @@ function initBoard(){const b=Array.from({length:8},()=>Array(8).fill(null));
 function caps(b,r,c,p,taken,path,out,side){
  const king=isK(p);let found=false;
  for(const [dr,dc] of D){
-  let rr=r+dr,cc=c+dc,gap=0;
-  if(king)while(inB(rr,cc)&&!b[rr][cc]){rr+=dr;cc+=dc;gap++} // дамка долетает до жертвы издалека
+  let rr=r+dr,cc=c+dc;
+  if(king)while(inB(rr,cc)&&!b[rr][cc]){rr+=dr;cc+=dc} // дамка долетает до жертвы издалека
   if(!inB(rr,cc))continue;
-  if(taken.length&&gap>1)continue; // первое взятие — с любого расстояния, а дальше в серии дамка бьёт только вплотную или через 1 пустую клетку
   const t=b[rr][cc];
   if(!t||own(t)===side||taken.some(x=>eq(x,[rr,cc])))continue;
   const lr=rr+dr,lc=cc+dc;

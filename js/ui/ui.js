@@ -8,18 +8,21 @@ function render(){
   must=!busy&&!over&&moves.length&&moves[0].caps.length&&(!human||turn===human)?moves.map(m=>m.from):[]}
  let h='';
  for(let dr=0;dr<8;dr++)for(let c=0;c<8;c++){
-  const r=fy(dr);let p=board[r][c];const cl=['sq'];
-  if(chain){ // шашка уже улетела с исходного поля, побитые висят призраками
-   if(eq(chain.from,[r,c]))p=null;
-   else if(eq(chain.pos,[r,c]))p=chain.piece;
-   else if(chain.caps.some(x=>eq(x,[r,c])))cl.push('dead')}
-  if((r+c)%2)cl.push('d');
-  if(sel&&eq(sel,[r,c]))cl.push('sel');
-  if(!sel&&must.some(s=>eq(s,[r,c])))cl.push('must');
-  if(last&&(eq(last.from,[r,c])||eq(last.path[last.path.length-1],[r,c])))cl.push('last');
-  if(targets.some(t=>eq(t,[r,c])))cl.push('go');
-  h+=`<button class="${cl.join(' ')}" data-r="${dr}" data-c="${c}" aria-label="Поле ${'abcdefgh'[c]}${8-r}">${p?`<span class="p ${own(p)}">${isK(p)?'♛':''}</span>`:''}</button>`}
- $('board').innerHTML=h;status()}
+  const r=fy(dr),bc=fc(c);let p=board[r][bc];const cl=['sq'];
+  if(chain){ // шашка стоит на pos; если серия вернула её на старт — показываем на стартовом поле
+   if(eq(chain.pos,[r,bc]))p=chain.piece;
+   else if(eq(chain.from,[r,bc]))p=null;
+   else if(chain.caps.some(x=>eq(x,[r,bc])))cl.push('dead')}
+  if((r+bc)%2)cl.push('d');
+  if(sel&&eq(sel,[r,bc]))cl.push('sel');
+  if(!sel&&must.some(s=>eq(s,[r,bc])))cl.push('must');
+  if(last&&(eq(last.from,[r,bc])||eq(last.path[last.path.length-1],[r,bc])))cl.push('last');
+  if(targets.some(t=>eq(t,[r,bc])))cl.push('go');
+  h+=`<button class="${cl.join(' ')}" data-r="${dr}" data-c="${c}" aria-label="Поле ${'abcdefgh'[bc]}${8-r}">${p?`<span class="p ${own(p)}${isK(p)?' k':''}">${isK(p)?'♛':''}</span>`:''}</button>`}
+ $('board').innerHTML=h;
+ $('ranks').innerHTML=[0,1,2,3,4,5,6,7].map(dr=>`<span>${8-fy(dr)}</span>`).join('');
+ $('files').innerHTML=[0,1,2,3,4,5,6,7].map(c=>`<span>${'abcdefgh'[fc(c)]}</span>`).join('');
+ status()}
 function status(){
  const n=s=>board.flat().filter(p=>own(p)===s).length;
  $('resign').disabled=!!over;$('resign').textContent=+$('resign').dataset.ask===gid?'Точно сдаться?':'Сдаться';
@@ -27,11 +30,11 @@ function status(){
  $('score').textContent=match?`Вы ${match.me} : ${match.bot} бот · до ${match.target} побед`+(match.done?(match.me>match.bot?' — вы выиграли турнир!':' — бот выиграл турнир!'):''):'';
  $('status').textContent=s}
 $('board').addEventListener('click',e=>{const q=e.target.closest('.sq');if(q)onSquare(+q.dataset.r,+q.dataset.c)});
-const sqEl=(r,c)=>$('board').children[fy(r)*8+c];
+const sqEl=(r,c)=>$('board').children[fy(r)*8+fc(c)];
 function animateMove(m,prev){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
- const [fr,fc]=m.from,[tr,tc]=m.path[m.path.length-1],dst=sqEl(tr,tc).firstElementChild;
- const pts=[m.from,...m.path],step=m.caps.length>1?420:240,dur=step*(pts.length-1),promo=m.king&&!isK(prev[fr][fc]);
+ const [fr,fcol]=m.from,[tr,tc]=m.path[m.path.length-1],dst=sqEl(tr,tc).firstElementChild;
+ const pts=[m.from,...m.path],step=m.caps.length>1?420:240,dur=step*(pts.length-1),promo=m.king&&!isK(prev[fr][fcol]);
  if(dst){
   const d=sqEl(tr,tc).getBoundingClientRect();
   // шашка прыгает по клеткам пути по очереди, каждый прыжок занимает step мс

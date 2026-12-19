@@ -3,6 +3,7 @@ let gid=0,animUntil=0,board,turn,half,last,moves,sel,over,winner,busy,human,flip
 // chain — незавершённая серия взятий: {from,pos,path,caps,piece}; доска меняется только в конце серии
 const $=id=>document.getElementById(id);
 const fy=r=>flip?7-r:r; // человек за чёрных: доска переворачивается
+const fc=c=>flip?7-c:c; // колонки тоже отражаются, чтобы доска смотрелась правильно
 const botMode=()=>human!==null; // бот-режимы: bot и tour
 const botSide=()=>human==='w'?'b':'w';
 const SAVE='checkers.save'; // ключ сохранённой партии в localStorage
@@ -36,7 +37,7 @@ function restore(){ // «продолжить партию»: читаем со�
  gid++;busy=false;animUntil=0;sel=null;over=null;winner=null;
  chain=null;hideOver();
  board=s.board;turn=s.turn;half=s.half||0;last=s.last||null;gv=!!s.gv;match=s.match||null;
- $('mode').value=s.mode;$('lvl').value=s.lvl||'4';$('freebie').checked=!!s.free;$('side').value=s.side||'w';
+ $('mode').value=s.mode;$('lvl').value=s.lvl||'4';$('freebie').checked=!!s.free;$('give').checked=!!s.gv;$('side').value=s.side||'w';
  human=(s.mode==='bot'||s.mode==='tour')?(s.side||'w'):null;
  flip=human==='b';
  moves=genMoves(board,turn);
@@ -69,8 +70,9 @@ function doMove(m){
  moves=genMoves(board,turn);
  if(!moves.length){
   winner=gv?turn:(turn==='w'?'b':'w'); // поддавки: без ходов — это победа
+  // поддавки: без ходов остаётся сам победитель — он и есть победитель
   over=gv
-   ?`${turn==='w'?'Белые':'Чёрные'} победили: у ${turn==='w'?'чёрных':'белых'} не осталось ходов`
+   ?`${turn==='w'?'Белые':'Чёрные'} победили: первыми остались без хода`
    :`Победили ${turn==='w'?'чёрные':'белые'}!`;
   scoreUp(winner)}
  else if(half>=60){winner=null;over='Ничья: 60 ходов без взятий и без хода простой шашкой'}
@@ -109,7 +111,7 @@ function chainStep(nx){ // один прыжок серии
 
 function onSquare(dr,c){
  if(over||busy||Date.now()<animUntil)return;
- const r=fy(dr),rc=[r,c]; // data-r — строка на экране, переводим в координаты доски
+ const rc=[fy(dr),fc(c)],r=rc[0],cc=rc[1]; // экранные координаты -> координаты доски
  if(chain){ // идёт серия взятий
   const nx=chainNext().filter(m=>eq(m.to,rc));
   if(nx.length){chainStep(nx[0]);return}
@@ -126,7 +128,7 @@ function onSquare(dr,c){
    if(chainNext().length){sel=chain.pos.slice();render();animateChain(m.from);return}
    finishChain();return}
  }
- const p=board[r][c];
+ const p=board[r][cc];
  sel=(p&&own(p)===turn&&moves.some(m=>eq(m.from,rc)))?rc:null; // нажали не на ход: отмена и новый выбор
  render()}
 

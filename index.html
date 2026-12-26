@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Шашки</title>
-<meta name="description" content="Игра в русские шашки в браузере. Можно играть против компьютера с тремя уровнями сложности или вдвоём на одном экране, есть поддавки и сохранение партии. Тёмная деревянная доска, обязательное взятие, дамки. Похожа на классические настольные шашки.">
+<meta name="description" content="Игра в русские шашки в браузере. Можно играть против компьютера с тремя уровнями сложности, вдвоём на одном экране или по локальной сети с другим компьютером, есть поддавки и сохранение партии. Тёмная деревянная доска, обязательное взятие, дамки. Похожа на классические настольные шашки.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4e2f16">
 <link rel="stylesheet" href="css/style.css">
@@ -12,20 +12,81 @@
 <body>
 <h1>Шашки</h1>
 <main id="menu">
- <div class="tabs" role="tablist">
-  <button class="tab active" data-tab="play" role="tab" aria-selected="true">Обычная игра</button>
-  <button class="tab" data-tab="tour" role="tab" aria-selected="false">Турниры</button>
+ <div id="resume-banner" hidden>
+  <div class="rb-main">
+   <span class="bannericon" aria-hidden="true"><span class="chip w"></span><span class="chip b"></span></span>
+   <span class="rb-text"><b>Незаконченная партия</b><small id="resumeinfo">Партия сохранена в браузере</small></span>
+  </div>
+  <div class="rb-actions">
+   <button class="main" id="resume" type="button">Продолжить</button>
+   <button id="resumedelete" type="button">Удалить</button>
+  </div>
  </div>
- <div id="tab-play">
-  <p>Выберите режим игры</p>
-  <button class="main" data-play="bot,2">Против бота: лёгкий</button>
-  <button class="main" data-play="bot,4">Против бота: средний</button>
-  <button class="main" data-play="bot,6">Против бота: сложный</button>
-  <button class="main" data-play="friend">Вдвоём на одном экране</button>
-  <button class="main" id="resume" hidden>Продолжить партию</button>
+ <div class="modecards" role="tablist" aria-label="Режим игры">
+  <button class="modecard active" id="modecard-play" data-tab="play" role="tab" aria-selected="true" aria-controls="tab-play">
+   <span class="micon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.5M9 4.5h6"/><circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"/><path d="M9.5 16h5"/></svg></span>
+   <span class="mtext"><b>Против бота</b><small>три уровня</small></span>
+  </button>
+  <button class="modecard" id="modecard-friend" data-tab="friend" role="tab" aria-selected="false" aria-controls="tab-friend">
+   <span class="micon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="4.2"/><circle cx="15.2" cy="15" r="4.2"/></svg></span>
+   <span class="mtext"><b>Вдвоём</b><small>один экран</small></span>
+  </button>
+  <button class="modecard" id="modecard-net" data-tab="net" role="tab" aria-selected="false" aria-controls="tab-net">
+   <span class="micon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.7 2.6 13.3 0 16M12 4c-2.6 2.7-2.6 13.3 0 16"/></svg></span>
+   <span class="mtext"><b>По сети</b><small>комната по коду</small></span>
+  </button>
+  <button class="modecard" id="modecard-tour" data-tab="tour" role="tab" aria-selected="false" aria-controls="tab-tour">
+   <span class="micon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v4M8.5 20h7"/></svg></span>
+   <span class="mtext"><b>Турниры</b><small>серия до побед</small></span>
+  </button>
  </div>
- <div id="tab-tour" hidden>
-  <p>Серия партий против бота до N побед</p>
+ <section class="opts" aria-labelledby="optstitle">
+  <h2 class="opts-title" id="optstitle">Условия</h2>
+  <div class="optrow" id="opt-diff" data-modes="play tour">
+   <span class="optlabel" id="difflabel">Сложность бота</span>
+   <div class="chipswitch" role="group" aria-labelledby="difflabel">
+    <button type="button" class="chipbtn" data-lvl="2" aria-pressed="false">Лёгкий</button>
+    <button type="button" class="chipbtn active" data-lvl="4" aria-pressed="true">Средний</button>
+    <button type="button" class="chipbtn" data-lvl="6" aria-pressed="false">Сложный</button>
+   </div>
+  </div>
+  <div class="optrow" id="opt-side" data-modes="play tour">
+   <span class="optlabel" id="sidelabel">Ваша сторона</span>
+   <div class="sideswitch" role="group" aria-labelledby="sidelabel">
+    <button type="button" class="sidebtn active" data-side="w" aria-pressed="true"><span class="chip w" aria-hidden="true"></span>Белые</button>
+    <button type="button" class="sidebtn" data-side="b" aria-pressed="false"><span class="chip b" aria-hidden="true"></span>Чёрные</button>
+   </div>
+  </div>
+  <label class="check" id="opt-give">
+   <input type="checkbox" id="give">
+   <span class="tick" aria-hidden="true"></span>
+   <span class="ctext"><b>Поддавки</b><small>побеждает тот, кто первым не сможет ходить</small></span>
+  </label>
+  <label class="check" id="opt-freecap">
+   <input type="checkbox" id="freecap">
+   <span class="tick" aria-hidden="true"></span>
+   <span class="ctext"><b>Без обязательного взятия</b><small>можно не бить, даже если взятие есть</small></span>
+  </label>
+  <label class="check" id="opt-fast">
+   <input type="checkbox" id="fast">
+   <span class="tick" aria-hidden="true"></span>
+   <span class="ctext"><b>Быстрая партия</b><small>по 8 шашек вместо 12</small></span>
+  </label>
+  <label class="check" id="opt-nokings">
+   <input type="checkbox" id="nokings">
+   <span class="tick" aria-hidden="true"></span>
+   <span class="ctext"><b>Без дамок</b><small>шашки не превращаются в дамок</small></span>
+  </label>
+ </section>
+ <div id="tab-play" class="mode-panel" role="tabpanel" aria-labelledby="modecard-play">
+  <button class="main big" data-play="bot">Начать игру</button>
+ </div>
+ <div id="tab-friend" class="mode-panel" role="tabpanel" aria-labelledby="modecard-friend" hidden>
+  <p class="paneltip">Два игрока за одним компьютером — ходы по очереди.</p>
+  <button class="main big" data-play="friend">Начать игру</button>
+ </div>
+ <div id="tab-tour" class="mode-panel" role="tabpanel" aria-labelledby="modecard-tour" hidden>
+  <p class="paneltip">Серия партий против бота до N побед</p>
   <div class="trow">
    <button class="main" data-tour="2">До 2 побед</button>
    <button class="main" data-tour="3">До 3 побед</button>
@@ -33,13 +94,20 @@
   </div>
   <div id="trophies" hidden></div>
  </div>
- <p class="opt">Ваша сторона против бота:
-  <button class="sidebtn active" data-side="w">Белые</button>
-  <button class="sidebtn" data-side="b">Чёрные</button>
- </p>
- <label class="opt chk"><input type="checkbox" id="freebie"> Бот-простак: может не бить, если взятие невыгодно</label>
- <label class="opt chk"><input type="checkbox" id="give"> Поддавки: побеждает тот, кто первым не сможет ходить</label>
- <button id="rules">Правила</button>
+ <div id="tab-net" class="mode-panel" role="tabpanel" aria-labelledby="modecard-net" hidden>
+  <p class="paneltip">Один создаёт комнату, второй вводит код.</p>
+  <button class="main big" id="netcreate">Создать комнату</button>
+  <div class="netjoin">
+   <input id="netcode" maxlength="4" placeholder="КОД" autocomplete="off" spellcheck="false" aria-label="Код комнаты">
+   <button class="main" id="netjoin">Присоединиться</button>
+  </div>
+  <button id="netresume" hidden>Вернуться в сетевую партию</button>
+  <button id="netdeletemenu" hidden>Удалить партию</button>
+  <p id="neterr" role="alert" hidden></p>
+  <p id="netmsg" role="status" hidden></p>
+  <p class="nethint">Создатель играет белыми, гость — чёрными. Условия выше действуют для новой комнаты.</p>
+ </div>
+ <button id="rules" type="button" aria-expanded="false" aria-controls="rulebox">Правила</button>
  <div id="rulebox" hidden>
   <p>Белые ходят первыми. Шашка ходит вперёд по диагонали на одну клетку.</p>
   <p>Взятие обязательно. Бить можно вперёд и назад, а серию взятий нужно пройти по полям по очереди: каждый прыжок — отдельный клик, развилку вы выбираете сами. Клик мимо полей боя или Esc отменяет незаконченную серию.</p>
@@ -54,6 +122,7 @@
  <input type="hidden" id="mode" value="bot"><input type="hidden" id="lvl" value="4"><input type="hidden" id="side" value="w">
  <button id="new">Новая игра</button><button id="tomenu">Меню</button><button id="resign">Сдаться</button>
 </div>
+<div id="netinfo" hidden></div>
 <div id="score" role="status"></div>
 <div id="status" role="status"></div>
 <div id="boardwrap">
@@ -75,5 +144,6 @@
 <script src="js/bot/ai.js"></script>
 <script src="js/game/game.js"></script>
 <script src="js/ui/ui.js"></script>
+<script src="js/net/net.js"></script>
 </body>
 </html>

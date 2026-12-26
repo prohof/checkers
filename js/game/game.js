@@ -1,29 +1,33 @@
 /* ===== Контроллер партии: состояние и ход игры ===== */
-let gid=0,animUntil=0,board,turn,half,last,moves,sel,over,winner,busy,human,flip,match=null,gv=false,chain=null;
+let gid=0,animUntil=0,board,turn,half,last,moves,sel,over,winner,busy,human,match=null,gv=false,chain=null,freeCap=false,fastGame=false,noKings=false;
 // chain — незавершённая серия взятий: {from,pos,path,caps,piece}; доска меняется только в конце серии
+// Доска всегда в одной ориентации: белые внизу, чёрные сверху — и за белых, и за чёрных, и в сети.
 const $=id=>document.getElementById(id);
-const fy=r=>flip?7-r:r; // человек за чёрных: доска переворачивается
-const fc=c=>flip?7-c:c; // колонки тоже отражаются, чтобы доска смотрелась правильно
-const botMode=()=>human!==null; // бот-режимы: bot и tour
+const botMode=()=>human!==null&&$('mode').value!=='net'; // бот-режимы: bot и tour (не сеть)
 const botSide=()=>human==='w'?'b':'w';
 const SAVE='checkers.save'; // ключ сохранённой партии в localStorage
 function start(keep=true){
- gid++;board=initBoard();turn='w';half=0;last=null;sel=null;over=null;winner=null;busy=false;animUntil=0;chain=null;
+ gid++;turn='w';half=0;last=null;sel=null;over=null;winner=null;busy=false;animUntil=0;chain=null;
  hideOver();
  const mode=$('mode').value;
  human=(mode==='bot'||mode==='tour')?$('side').value:null;
- flip=human==='b';
  gv=$('give').checked; // поддавки: побеждает тот, кто первым не сможет ходить
+ freeCap=$('freecap').checked; // без обязательного взятия
+ fastGame=$('fast').checked;   // быстрая партия: по 8 шашек
+ noKings=$('nokings').checked; // без дамок
+ board=initBoard({fast:fastGame});
  if(match&&match.done)match={target:match.target,me:0,bot:0,done:false}; // новый турнир после завершённого
- moves=genMoves(board,turn);render();
+ moves=genMoves(board,turn,freeCap,{noKings});render();
  if(keep)saveGame(); // при загрузке страницы (keep=false) сохранение не трогаем
  if(botMode()&&turn!==human)botGo(0)}
 const cands=()=>moves.filter(m=>sel&&eq(m.from,sel));
 function saveGame(){ // партия пишется в localStorage после каждого хода
+ if(typeof net!=='undefined'&&net.on)return; // сетевую партию хранит сервер
  try{
   if(over){localStorage.removeItem(SAVE);return} // партия кончилась — сохранение не нужно
   localStorage.setItem(SAVE,JSON.stringify({board,turn,half,last,gv,match,
-   mode:$('mode').value,lvl:$('lvl').value,side:human,free:$('freebie').checked}))
+   mode:$('mode').value,lvl:$('lvl').value,side:human,
+   freeCap,fast:fastGame,noKings}))
  }catch(e){}}
 function restore(){ // «продолжить партию»: читаем сохранение и проверяем его
  let s=null;
@@ -37,12 +41,17 @@ function restore(){ // «продолжить партию»: читаем со�
  gid++;busy=false;animUntil=0;sel=null;over=null;winner=null;
  chain=null;hideOver();
  board=s.board;turn=s.turn;half=s.half||0;last=s.last||null;gv=!!s.gv;match=s.match||null;
- $('mode').value=s.mode;$('lvl').value=s.lvl||'4';$('freebie').checked=!!s.free;$('give').checked=!!s.gv;$('side').value=s.side||'w';
+ freeCap=!!s.freeCap;fastGame=!!s.fast;noKings=!!s.noKings; // условия сохранённой партии
+ $('mode').value=s.mode;$('lvl').value=s.lvl||'4';
+ $('give').checked=!!s.gv;$('freecap').checked=freeCap;$('fast').checked=fastGame;$('nokings').checked=noKings;
+ $('side').value=s.side||'w';
  human=(s.mode==='bot'||s.mode==='tour')?(s.side||'w'):null;
- flip=human==='b';
- moves=genMoves(board,turn);
+ moves=genMoves(board,turn,freeCap,{noKings});
  if(!moves.length){localStorage.removeItem(SAVE);return false} // в сохранении нет ходов — считаем его испорченным
- document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('active',x.dataset.side===($('side').value)));
+ document.querySelectorAll('[data-side]').forEach(x=>{
+  const on=x.dataset.side===($('side').value);x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on))});
+ document.querySelectorAll('[data-lvl]').forEach(x=>{
+  const on=x.dataset.lvl===($('lvl').value);x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on))});
  show(true);render();
  if(botMode()&&turn!==human)botGo(400); // сохранение могло остаться на ходе бота
  return true}
@@ -51,7 +60,7 @@ function scoreUp(w){ // очко турнира
  match[w===human?'me':'bot']++;
  if(match[w===human?'me':'bot']>=match.target){
   match.done=true;
-  try{ // история завершённых турниров для вкладки «Турниры»
+  try{ // история завершённых турниров для раздела «Турниры»
    const h=JSON.parse(localStorage.getItem('tournaments')||'[]');
    h.unshift({target:match.target,me:match.me,bot:match.bot,when:new Date().toLocaleDateString('ru')});
    localStorage.setItem('tournaments',JSON.stringify(h.slice(0,10)));
@@ -60,14 +69,15 @@ function botGo(delay){ // ход бота
  busy=true;status();
  const g=gid;
  setTimeout(()=>{if(g!==gid)return;
-  const bm=bestMove(board,+$('lvl').value,botSide(),$('freebie').checked,gv);
+  const bm=bestMove(board,+$('lvl').value,botSide(),false,gv,{noKings,noForce:freeCap});
   busy=false;doMove(bm)},delay)}
 function doMove(m){
+ if(typeof net!=='undefined'&&net.on){netSendMove(m);return} // в сети ход сначала проверяет сервер
  const p=board[m.from[0]][m.from[1]];
  const prev=board;
  half=(m.caps.length||!isK(p))?0:half+1;
  board=apply(board,m);last=m;turn=turn==='w'?'b':'w';sel=null;
- moves=genMoves(board,turn);
+ moves=genMoves(board,turn,freeCap,{noKings});
  if(!moves.length){
   winner=gv?turn:(turn==='w'?'b':'w'); // поддавки: без ходов — это победа
   // поддавки: без ходов остаётся сам победитель — он и есть победитель
@@ -86,13 +96,14 @@ function doMove(m){
    Побитые шашки до конца хода остаются «призраками» и продолжают держать клетки
    (турецкий удар), но бить их второй раз нельзя. */
 function promoteChain(){ // простая, достигшая дамочного ряда, превращается и бьёт дальше как дамка
+ if(noKings)return; // условие «без дамок»: превращения нет
  const s=own(chain.piece),lr=lastRow(s);
  if(!isK(chain.piece)&&chain.pos[0]===lr)chain.piece=chain.piece.toUpperCase()}
 function chainNext(){ // возможные следующие прыжки серии
  if(!chain)return[];
  const bb=board.map(x=>x.slice());bb[chain.from[0]][chain.from[1]]=null; // шашка уже улетела с исходного поля
  const out=[];
- caps(bb,chain.pos[0],chain.pos[1],chain.piece,chain.caps,[],out,own(chain.piece));
+ caps(bb,chain.pos[0],chain.pos[1],chain.piece,chain.caps,[],out,own(chain.piece),{noKings});
  const res=[];
  for(const m of out){ // первые прыжки последовательностей и есть варианты продолжения
   const to=m.path[0],victim=m.caps[chain.caps.length];
@@ -110,8 +121,10 @@ function chainStep(nx){ // один прыжок серии
  finishChain()}
 
 function onSquare(dr,c){
+ if(typeof net!=='undefined'&&net.on){ // в сети ходит только своя сторона и только в своей партии
+  if(net.sending||!net.state||net.state.status!=='playing'||turn!==net.side)return}
  if(over||busy||Date.now()<animUntil)return;
- const rc=[fy(dr),fc(c)],r=rc[0],cc=rc[1]; // экранные координаты -> координаты доски
+ const rc=[dr,c],r=dr,cc=c; // доска всегда в одной ориентации: клетка экрана совпадает с клеткой доски
  if(chain){ // идёт серия взятий
   const nx=chainNext().filter(m=>eq(m.to,rc));
   if(nx.length){chainStep(nx[0]);return}
@@ -134,6 +147,7 @@ function onSquare(dr,c){
 
 function resign(){
  if(over)return;
+ if(typeof net!=='undefined'&&net.on){netResign();return} // в сети сдачу фиксирует сервер
  gid++;busy=false; // отменяем ход бота, если он как раз думал
  const loser=botMode()?human:turn;
  winner=loser==='w'?'b':'w';

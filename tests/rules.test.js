@@ -253,6 +253,44 @@ section('Дамка: простые ходы на любое расстояни�
  ok(ms.every(m=>!m.caps.length),'дамка без соседей не должна никого бить');
 }
 
+/* ===== 6. Условия партии: быстрая партия, без обязательного взятия, без дамок ===== */
+section('Условия партии');
+{
+ // быстрая партия: по 8 шашек, все на тёмных клетках
+ const fast=R.initBoard({fast:true});
+ const cnt=(b,s)=>b.flat().filter(p=>p&&own(p)===s).length;
+ ok(cnt(fast,'w')===8&&cnt(fast,'b')===8,'быстрая партия: по 8 шашек с каждой стороны');
+ ok(R.initBoard().flat().filter(Boolean).length===24,'обычная доска: 24 шашки');
+ let dark=true;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(fast[r][c]&&!((r+c)%2))dark=false;
+ ok(dark,'быстрая партия: шашки только на тёмных клетках');
+ // без обязательного взятия: при наличии взятия доступны и тихие ходы
+ let b=empty();b[5][4]='w';b[4][3]='b';b[2][1]='b';b[6][7]='b';b[7][0]='w';
+ const forced=R.genMoves(b,'w');
+ ok(forced.length>0&&forced.every(m=>m.caps.length),'обычные правила: при взятии только взятия');
+ const free=R.genMoves(b,'w',true);
+ ok(free.some(m=>m.caps.length)&&free.some(m=>!m.caps.length),'без обязательного взятия: есть и взятия, и тихие ходы');
+ ok(free.some(m=>eq(m.from,[7,0])&&!m.caps.length&&eq(m.path[0],[6,1])),'без обязательного взятия: тихий ход (7,0)->(6,1) доступен');
+ // без дамок: тихий ход на последний ряд не превращает
+ b=empty();b[1][0]='w';b[5][6]='b';
+ let ms=R.genMoves(b,'w',false,{noKings:true});
+ const m=ms.find(x=>eq(x.path[0],[0,1]));
+ ok(!!m&&m.king===false,'без дамок: простой ход на последний ряд без превращения');
+ ok(!!m&&R.apply(b,m)[0][1]==='w','без дамок: шашка осталась простой');
+ const m2=R.genMoves(b,'w').find(x=>eq(x.path[0],[0,1]));
+ ok(!!m2&&m2.king===true&&R.apply(b,m2)[0][1]==='W','обычные правила: превращение в дамку работает');
+ // без дамок: взятие с выходом на последний ряд тоже без превращения
+ b=empty();b[2][3]='w';b[1][2]='b';b[6][7]='b';
+ ms=R.genMoves(b,'w',false,{noKings:true});
+ const cm=ms.find(x=>x.caps.length);
+ ok(!!cm&&cm.king===false&&R.apply(b,cm)[0][1]==='w','без дамок: взятие на последний ряд без превращения');
+ // бот работает с новыми условиями
+ const fb=R.initBoard({fast:true});
+ const bm=A.bestMove(fb,2,'b',false,false,{noKings:true,noForce:true});
+ const legal=R.genMoves(fb,'b',true,{noKings:true});
+ ok(!!bm&&legal.some(x=>eq(x.from,bm.from)&&eq(x.path[0],bm.path[0])&&x.caps.length===bm.caps.length),'бот: ход легален при новых условиях');
+}
+
 /* ===== итог ===== */
 console.log(`\n===== ${pass} проверок пройдено, ${fail} провалено =====`);
 process.exit(fail?1:0);

@@ -27,7 +27,7 @@ const INCLUDE=[
  'README.md','RELEASING.md','LICENSE','THIRD-PARTY.md','CHANGELOG.md','package.json',
  'docs','tests','tools'
 ];
-const TESTS=['tests/rules.test.js','tests/net.test.js'];
+const TESTS=['tests/rules.test.js','tests/chess.test.js','tests/net.test.js'];
 const SEMVER=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function fail(message){

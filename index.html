@@ -2,16 +2,30 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Шашки</title>
-<meta name="description" content="Игра в русские шашки в браузере. Можно играть против компьютера с тремя уровнями сложности, вдвоём на одном экране или по локальной сети с другим компьютером, есть поддавки и сохранение партии. Тёмная деревянная доска, обязательное взятие, дамки. Похожа на классические настольные шашки.">
+<title>Шахматы × Шашки</title>
+<meta name="description" content="Шашки и шахматы в браузере: игра против бота, вдвоём и по локальной сети. Русские шашки с поддавки и условиями партии, классические шахматы с рокировкой, взятием на проходе и превращением пешки. Тёмная деревянная доска, светлая и тёмная темы.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4e2f16">
 <link rel="stylesheet" href="css/style.css">
 
 </head>
 <body>
-<h1>Шашки</h1>
-<main id="menu">
+<h1 id="title">Шахматы × Шашки</h1>
+<section id="chooser" aria-label="Выбор игры">
+ <p class="chooser-tip">Выберите игру</p>
+ <div class="gamechoose">
+  <button type="button" class="gamebtn" data-game="chess">
+   <span class="gicon chess" aria-hidden="true">♞</span>
+   <span class="gtext"><b>Шахматы</b><small>классические шахматы · бот, вдвоём, сеть</small></span>
+  </button>
+  <button type="button" class="gamebtn" data-game="checkers">
+   <span class="gicon checkers" aria-hidden="true"><span class="gchip w"></span><span class="gchip b"></span></span>
+   <span class="gtext"><b>Шашки</b><small>русские шашки · бот, поддавки, сеть</small></span>
+  </button>
+ </div>
+</section>
+<main id="menu" hidden>
+ <button id="back" type="button" class="backbtn">← Выбор игры</button>
  <div id="resume-banner" hidden>
   <div class="rb-main">
    <span class="bannericon" aria-hidden="true"><span class="chip w"></span><span class="chip b"></span></span>
@@ -57,22 +71,31 @@
     <button type="button" class="sidebtn" data-side="b" aria-pressed="false"><span class="chip b" aria-hidden="true"></span>Чёрные</button>
    </div>
   </div>
-  <label class="check" id="opt-give">
+  <div class="optrow" id="opt-timer" data-modes="play friend tour net">
+   <span class="optlabel" id="timerlabel">Таймер на партию</span>
+   <div class="chipswitch four" role="group" aria-labelledby="timerlabel">
+    <button type="button" class="chipbtn active" data-timer="0" aria-pressed="true">Без</button>
+    <button type="button" class="chipbtn" data-timer="5" aria-pressed="false">5 мин</button>
+    <button type="button" class="chipbtn" data-timer="10" aria-pressed="false">10 мин</button>
+    <button type="button" class="chipbtn" data-timer="20" aria-pressed="false">20 мин</button>
+   </div>
+  </div>
+  <label class="check" id="opt-give" data-game="checkers">
    <input type="checkbox" id="give">
    <span class="tick" aria-hidden="true"></span>
    <span class="ctext"><b>Поддавки</b><small>побеждает тот, кто первым не сможет ходить</small></span>
   </label>
-  <label class="check" id="opt-freecap">
+  <label class="check" id="opt-freecap" data-game="checkers">
    <input type="checkbox" id="freecap">
    <span class="tick" aria-hidden="true"></span>
    <span class="ctext"><b>Без обязательного взятия</b><small>можно не бить, даже если взятие есть</small></span>
   </label>
-  <label class="check" id="opt-fast">
+  <label class="check" id="opt-fast" data-game="checkers">
    <input type="checkbox" id="fast">
    <span class="tick" aria-hidden="true"></span>
    <span class="ctext"><b>Быстрая партия</b><small>по 8 шашек вместо 12</small></span>
   </label>
-  <label class="check" id="opt-nokings">
+  <label class="check" id="opt-nokings" data-game="checkers">
    <input type="checkbox" id="nokings">
    <span class="tick" aria-hidden="true"></span>
    <span class="ctext"><b>Без дамок</b><small>шашки не превращаются в дамок</small></span>
@@ -105,33 +128,54 @@
   <button id="netdeletemenu" hidden>Удалить партию</button>
   <p id="neterr" role="alert" hidden></p>
   <p id="netmsg" role="status" hidden></p>
-  <p class="nethint">Создатель играет белыми, гость — чёрными. Условия выше действуют для новой комнаты.</p>
+  <p class="nethint" id="nethint">Создатель играет белыми, гость — чёрными. Условия выше действуют для новой комнаты.</p>
  </div>
  <button id="rules" type="button" aria-expanded="false" aria-controls="rulebox">Правила</button>
  <div id="rulebox" hidden>
-  <p>Белые ходят первыми. Шашка ходит вперёд по диагонали на одну клетку.</p>
-  <p>Взятие обязательно. Бить можно вперёд и назад, а серию взятий нужно пройти по полям по очереди: каждый прыжок — отдельный клик, развилку вы выбираете сами. Клик мимо полей боя или Esc отменяет незаконченную серию.</p>
-  <p>Побитые шашки до конца хода остаются «призраками» и продолжают держать свои клетки — перепрыгнуть «призрака» нельзя.</p>
-  <p>Дошла до последней горизонтали — стала дамкой. Дамка ходит и бьёт на любое расстояние по диагонали.</p>
-  <p>Проигрывает тот, у кого не осталось ходов.</p>
-  <p>«Поддавки» — всё как обычно, но побеждает тот, кто первым не сможет сделать ход. Взятие всё равно обязательно.</p>
+  <div id="rulebox-checkers">
+   <p>Белые ходят первыми. Шашка ходит вперёд по диагонали на одну клетку.</p>
+   <p>Взятие обязательно. Бить можно вперёд и назад, а серию взятий нужно пройти по полям по очереди: каждый прыжок — отдельный клик, развилку вы выбираете сами. Клик мимо полей боя или Esc отменяет незаконченную серию.</p>
+   <p>Побитые шашки до конца хода остаются «призраками» и продолжают держать свои клетки — перепрыгнуть «призрака» нельзя.</p>
+   <p>Дошла до последней горизонтали — стала дамкой. Дамка ходит и бьёт на любое расстояние по диагонали.</p>
+   <p>Проигрывает тот, у кого не осталось ходов.</p>
+   <p>«Поддавки» — всё как обычно, но побеждает тот, кто первым не сможет сделать ход. Взятие всё равно обязательно.</p>
+  </div>
+  <div id="rulebox-chess" hidden>
+   <p>Белые ходят первыми. Цель — поставить мат королю соперника.</p>
+   <p>Пешка ходит вперёд на одну клетку, с начальной позиции — можно сразу на две; бьёт по диагонали вперёд. На последней горизонтали пешка превращается в ферзя, ладью, слона или коня — фигуру вы выбираете сами.</p>
+   <p>Конь ходит буквой «Г», слон — по диагонали, ладья — по горизонтали и вертикали, ферзь — как ладья и слон вместе, король — на одну клетку в любую сторону.</p>
+   <p>Рокировка: король и ладья ходят одновременно, если между ними пусто, король не под шахом и не проходит через атакованное поле.</p>
+   <p>Взятие на проходе: пешка может побить только что сделавшую двойной ход пешку соперника.</p>
+   <p>Шах — угроза королю, от него нужно защититься. Если ходов нет при шахе — мат и поражение; если ходов нет без шаха — пат и ничья. Ничья также при 50 ходах без взятий и хода пешкой, троекратном повторении позиции и недостатке материала.</p>
+   <p>Кнопка «Сдаться» работает с подтверждением: первое нажатие меняет надпись, второе засчитывает поражение.</p>
+  </div>
  </div>
 </main>
 <div id="game" hidden>
 <div class="bar">
- <input type="hidden" id="mode" value="bot"><input type="hidden" id="lvl" value="4"><input type="hidden" id="side" value="w">
+ <input type="hidden" id="mode" value="bot"><input type="hidden" id="lvl" value="4"><input type="hidden" id="side" value="w"><input type="hidden" id="timer" value="0">
  <button id="new">Новая игра</button><button id="tomenu">Меню</button><button id="resign">Сдаться</button>
 </div>
 <div id="netinfo" hidden></div>
 <div id="score" role="status"></div>
 <div id="status" role="status"></div>
-<div id="boardwrap">
- <div id="ranks" aria-hidden="true"></div>
- <div id="board"></div>
- <div id="corner" aria-hidden="true"></div>
- <div id="files" aria-hidden="true"></div>
+<div id="clocks" hidden aria-label="Часы партии">
+ <span class="clock" id="clockw"><span>Белые</span><b>05:00</b></span>
+ <span class="clock" id="clockb"><span>Чёрные</span><b>05:00</b></span>
 </div>
-<small>Белые ходят первыми. Взятие обязательно. Для серии взятий нажимайте на поля по очереди.</small>
+<div id="playarea">
+ <aside id="evalbox" hidden aria-label="Оценка позиции">
+  <div id="evalbar" role="img" aria-label="Шкала оценки позиции"><div id="evalfill"></div></div>
+  <span id="evalscore" title="Оценка позиции">0.0</span>
+ </aside>
+ <div id="boardwrap">
+  <div id="ranks" aria-hidden="true"></div>
+  <div id="board"></div>
+  <div id="corner" aria-hidden="true"></div>
+  <div id="files" aria-hidden="true"></div>
+ </div>
+</div>
+<small id="gamehint">Белые ходят первыми. Взятие обязательно. Для серии взятий нажимайте на поля по очереди.</small>
 <div id="over" hidden>
  <div class="opanel">
   <p id="overtxt"></p>
@@ -140,8 +184,21 @@
  </div>
 </div>
 </div>
+<div id="promo" hidden>
+ <div class="opanel">
+  <p>Выберите фигуру</p>
+  <div class="promorow">
+   <button type="button" class="promobtn" data-prom="q" aria-label="Ферзь">♛<small>Ферзь</small></button>
+   <button type="button" class="promobtn" data-prom="r" aria-label="Ладья">♜<small>Ладья</small></button>
+   <button type="button" class="promobtn" data-prom="b" aria-label="Слон">♝<small>Слон</small></button>
+   <button type="button" class="promobtn" data-prom="n" aria-label="Конь">♞<small>Конь</small></button>
+  </div>
+ </div>
+</div>
 <script src="js/core/rules.js"></script>
 <script src="js/bot/ai.js"></script>
+<script src="js/chess/rules.js"></script>
+<script src="js/chess/ai.js"></script>
 <script src="js/game/game.js"></script>
 <script src="js/ui/ui.js"></script>
 <script src="js/net/net.js"></script>

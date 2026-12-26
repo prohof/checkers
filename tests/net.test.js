@@ -213,6 +213,143 @@ section('Условия партии: без взятия, быстрая, бе�
  ok(room.noKings===true,'реванш сохраняет условие без дамок');
 }
 
+section('Шахматы: комната, ходы, рокировка, превращение, мат и реванш');
+{
+ const cnt=(b,side)=>b.flat().filter(p=>p&&RL.CH.own(p)===side).length;
+ const room=RL.createRoom({code:'CHES',tokenW:'tw',game:'chess',gv:true,fast:true});
+ RL.joinRoom(room,'tb');
+ let st=RL.publicState(room);
+ ok(st.game==='chess'&&st.turn==='w'&&st.status==='playing','шахматная комната создана, белые ходят первыми');
+ ok(cnt(st.board,'w')===16&&cnt(st.board,'b')===16,'в шахматной комнате 16 белых и 16 чёрных фигур');
+ ok(st.gv===false&&st.fast===false,'шашечные условия к шахматной комнате не применяются');
+ ok(st.castling&&st.castling.wK&&st.castling.wQ&&st.castling.bK&&st.castling.bQ&&st.ep===null,'начальные права на рокировку и поле ep');
+ ok(!RL.makeMove(room,'w',{from:[6,4],to:[3,4]}).ok,'пешка не может прыгнуть через поле');
+ ok(!RL.makeMove(room,'w',{from:[1,4],to:[2,4]}).ok,'нельзя ходить чужой фигурой');
+ ok(RL.makeMove(room,'w',{from:[6,4],to:[4,4]}).ok,'e2-e4 принят');
+ ok(room.turn==='b'&&room.moveNo===1&&room.board[4][4]==='P'&&room.half===0,'после e2-e4 ход чёрных, счётчик полуходов 0');
+ ok(RL.makeMove(room,'b',{from:[1,4],to:[3,4]}).ok,'e7-e5 принят');
+ ok(RL.makeMove(room,'w',{from:[7,6],to:[5,5]}).ok,'g1-f3 принят');
+ ok(room.half===1,'тихий ход конём увеличивает счётчик полуходов');
+ ok(RL.makeMove(room,'b',{from:[0,1],to:[2,2]}).ok,'b8-c6 принят');
+ st=RL.publicState(room);
+ ok(st.turn==='w'&&st.last.from[0]===0&&st.last.to[0]===2,'состояние после хода чёрных');
+
+ // рокировка на сервере
+ const cast=RL.createRoom({code:'CAST',tokenW:'tw',game:'chess'});
+ RL.joinRoom(cast,'tb');
+ {
+  const p=RL.CH.fromFen('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1');
+  cast.board=p.board;cast.turn=p.turn;cast.castling=p.castling;cast.ep=p.ep;
+  cast.half=p.half;cast.full=p.full;cast.rep=p.rep;
+ }
+ let r=RL.makeMove(cast,'w',{from:[7,4],to:[7,6]});
+ ok(r.ok&&r.move.castle==='K','сервер принимает короткую рокировку');
+ ok(cast.board[7][6]==='K'&&cast.board[7][5]==='R'&&cast.board[7][7]===null,'король и ладья переместились при рокировке');
+ ok(cast.castling.wK===false&&cast.castling.wQ===false,'права на рокировку потеряны');
+ st=RL.publicState(cast);
+ ok(st.castling.wK===false&&st.castling.wQ===false,'состояние комнаты сообщает новые права на рокировку');
+
+ // превращение пешки и запрет хода без выбора фигуры
+ const prom=RL.createRoom({code:'PROM',tokenW:'tw',game:'chess'});
+ RL.joinRoom(prom,'tb');
+ {
+  const p=RL.CH.fromFen('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+  prom.board=p.board;prom.turn=p.turn;prom.castling=p.castling;prom.ep=p.ep;
+  prom.half=p.half;prom.full=p.full;prom.rep=p.rep;
+ }
+ ok(!RL.makeMove(prom,'w',{from:[1,0],to:[0,0]}).ok,'превращение без указания фигуры отклонено');
+ ok(!RL.makeMove(prom,'w',{from:[1,0],to:[0,0],prom:'x'}).ok,'недопустимая фигура превращения отклонена');
+ r=RL.makeMove(prom,'w',{from:[1,0],to:[0,0],prom:'q'});
+ ok(r.ok&&prom.board[0][0]==='Q'&&r.move.prom==='q','превращение в ферзя принято');
+
+ // взятие на проходе
+ const epRoom=RL.createRoom({code:'ENPS',tokenW:'tw',game:'chess'});
+ RL.joinRoom(epRoom,'tb');
+ {
+  const p=RL.CH.fromFen('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+  epRoom.board=p.board;epRoom.turn=p.turn;epRoom.castling=p.castling;epRoom.ep=p.ep;
+  epRoom.half=p.half;epRoom.full=p.full;epRoom.rep=p.rep;
+ }
+ r=RL.makeMove(epRoom,'w',{from:[3,4],to:[2,3]});
+ ok(r.ok&&epRoom.board[2][3]==='P'&&epRoom.board[3][3]===null,'взятие на проходе принято сервером');
+ st=RL.publicState(epRoom);
+ ok(st.ep===null,'после взятия на проходе поле ep очищено');
+
+ // правило 50 ходов
+ const fifty=RL.createRoom({code:'FIFT',tokenW:'tw',game:'chess'});
+ RL.joinRoom(fifty,'tb');
+ {
+  const p=RL.CH.fromFen('4k3/8/8/8/8/8/8/4K2R w K - 100 1');
+  fifty.board=p.board;fifty.turn=p.turn;fifty.castling=p.castling;fifty.ep=p.ep;
+  fifty.half=p.half;fifty.full=p.full;fifty.rep=p.rep;
+ }
+ r=RL.makeMove(fifty,'w',{from:[7,7],to:[6,7]});
+ ok(r.ok&&r.finished&&fifty.status==='over'&&fifty.winner===null,'50 ходов без взятий — ничья на сервере');
+ ok(fifty.over==='Ничья: 50 ходов без взятий и без хода пешкой','текст ничьей по 50 ходам');
+
+ // мат и реванш
+ const mate=RL.createRoom({code:'MATE',tokenW:'tw',game:'chess'});
+ RL.joinRoom(mate,'tb');
+ const seq=[[[6,5],[5,5]],[[1,4],[3,4]],[[6,6],[4,6]],[[0,3],[4,7]]];
+ let lastRes=null,side='w';
+ for(const [from,to] of seq){lastRes=RL.makeMove(mate,side,{from,to});if(!lastRes.ok)break;side=side==='w'?'b':'w'}
+ ok(lastRes&&lastRes.ok&&lastRes.finished,'мат в сети завершает партию');
+ ok(mate.status==='over'&&mate.winner==='b'&&mate.over==='Мат! Победили чёрные!','победили чёрные матом');
+ ok(mate.wins.b===1,'победа матом записана в счёт');
+ ok(!RL.makeMove(mate,'w',{from:[6,4],to:[4,4]}).ok,'после мата ходы не принимаются');
+ RL.requestRematch(mate,'w');
+ const rm=RL.requestRematch(mate,'b');
+ ok(rm.ok&&rm.started&&mate.game==='chess'&&mate.status==='playing'&&mate.turn==='w','реванш в шахматной комнате начинается');
+ ok(cnt(mate.board,'w')===16&&cnt(mate.board,'b')===16&&mate.castling.wK===true,'реванш расставляет шахматы заново');
+ ok(mate.wins.b===1,'счёт после реванша сохраняется');
+
+ ok(RL.parseChessMove(null)===null&&RL.parseChessMove({from:[0,0]})===null,'parseChessMove отвергает неполный ход');
+ ok(RL.parseChessMove({from:[1,0],to:[0,0],prom:'Q'})!==null,'parseChessMove приводит prom к нижнему регистру');
+}
+
+section('Таймер в сетевых комнатах');
+{
+ const room=RL.createRoom({code:'TIME',tokenW:'tw',game:'chess',timer:10,now:1000});
+ ok(room.timerMin===10&&room.timeLeft.w===600000&&room.timeLeft.b===600000,'таймер 10 минут: по 600000 мс каждой стороне');
+ const bad=RL.createRoom({code:'TM00',tokenW:'tw',game:'chess',timer:7});
+ ok(bad.timerMin===0&&bad.timeLeft.w===0,'недопустимое значение таймера игнорируется');
+ let st=RL.publicState(room,1000);
+ ok(st.timer&&st.timer.min===10&&st.timer.left.w===600000&&st.timer.left.b===600000,'состояние комнаты отдаёт часы');
+ RL.joinRoom(room,'tb',2000);
+ ok(room.timerSince===2000,'часы стартуют, когда пришёл второй игрок');
+ st=RL.publicState(room,62000);
+ ok(st.timer.left.w===540000&&st.timer.left.b===600000,'к моменту хода белых прошла 1 минута');
+ const r1=RL.makeMove(room,'w',{from:[6,4],to:[4,4]},62000);
+ ok(r1.ok&&room.timeLeft.w===540000&&room.timeLeft.b===600000&&room.timerSince===62000,'после хода белых часы перешли к чёрным');
+ st=RL.publicState(room,122000);
+ ok(st.timer.left.w===540000&&st.timer.left.b===540000,'к моменту хода чёрных у них тоже прошла минута');
+ // просрочка чёрных без хода (их 10 минут истекли в 662000)
+ const timedOut=RL.checkTimeout(room,662001);
+ ok(timedOut&&room.status==='over'&&room.winner==='w'&&room.over==='Чёрные просрочили время. Победили белые!','checkTimeout завершает партию по падению флажка');
+ ok(room.wins.w===1&&room.rematch.length===0,'победа по времени записана в счёт');
+ ok(!RL.checkTimeout(room,999999),'повторно завершить партию нельзя');
+ ok(!RL.makeMove(room,'b',{from:[1,4],to:[3,4]},700000).ok,'после падения флажка ходы не принимаются');
+
+ // реванш снова запускает часы с полного времени
+ const r2=RL.createRoom({code:'TIM2',tokenW:'tw',game:'checkers',timer:5,now:0});
+ RL.joinRoom(r2,'tb',1000);
+ r2.board[5][2]='w';r2.board[7][0]='w';r2.board[0][1]='b';r2.board[0][3]='b';
+ r2.status='over';r2.winner='w';r2.wins.w=1;
+ r2.rematch=[];
+ const rm1=RL.requestRematch(r2,'w',5000);
+ const rm2=RL.requestRematch(r2,'b',6000);
+ ok(rm1.ok&&rm2.ok&&rm2.started&&r2.timerSince===6000&&r2.timeLeft.w===300000&&r2.timeLeft.b===300000,'реванш сбрасывает часы заново');
+ ok(r2.status==='playing'&&r2.timerMin===5,'после реванша партия идёт с тем же таймером');
+
+ // просрочка во время попытки хода: ход не применяется, победа сопернику
+ const r3=RL.createRoom({code:'TIM3',tokenW:'tw',game:'chess',timer:5,now:0});
+ RL.joinRoom(r3,'tb',1000);
+ const to=RL.makeMove(r3,'w',{from:[6,4],to:[4,4]},1000+300000+1);
+ ok(to.ok&&to.finished&&to.timeout===true,'ход после истечения времени не применяется, а завершает партию');
+ ok(r3.status==='over'&&r3.winner==='b'&&r3.over==='Белые просрочили время. Победили чёрные!','просрочка белых — победа чёрных');
+ ok(r3.board[6][4]==='P'&&r3.moveNo===0,'просроченный ход не изменяет доску');
+}
+
 /* ================= Часть 2. HTTP + SSE ================= */
 
 async function httpJson(url,method='GET',body){
@@ -287,6 +424,10 @@ function openSse(url){
   ok(r.status===200&&text.includes('По сети')&&text.includes('js/net/net.js'),'главная страница отдаётся с сетевым режимом');
   r=await fetch(base+'/js/net/net.js');
   ok(r.status===200&&(await r.text()).includes('netInitMenu'),'скрипт net.js отдаётся');
+  r=await fetch(base+'/js/chess/rules.js');
+  ok(r.status===200&&(await r.text()).includes('genMoves'),'правила шахмат отдаются');
+  r=await fetch(base+'/js/chess/ai.js');
+  ok(r.status===200,'скрипт бота шахмат отдаётся');
   r=await fetch(base+'/css/style.css');
   ok(r.status===200,'стили отдаются');
   r=await fetch(base+'/server.js');
@@ -313,6 +454,24 @@ function openSse(url){
   ok(cr.json.state.board.flat().filter(p=>p==='w').length===8&&cr.json.state.board.flat().filter(p=>p==='b').length===8,'API: быстрая партия — по 8 шашек');
   const cdel=await httpJson(`${base}/api/rooms/${cr.json.code}/delete`,'POST',{side:'w',token:cr.json.token});
   ok(cdel.status===200,'API: комната с условиями удаляется');
+
+  // шахматная комната через HTTP
+  const ch=await httpJson(base+'/api/rooms','POST',{game:'chess',gv:true,fast:true,timer:5});
+  ok(ch.status===201&&ch.json.state.game==='chess','API: шахматная комната создаётся');
+  ok(ch.json.state.timer&&ch.json.state.timer.min===5&&ch.json.state.timer.left.w===300000,'API: таймер комнаты сохраняется');
+  ok(ch.json.state.board.flat().filter(p=>p&&p===p.toUpperCase()).length===16&&
+     ch.json.state.board.flat().filter(p=>p&&p===p.toLowerCase()).length===16,'API: шахматная доска расставлена');
+  ok(ch.json.state.castling.wK===true&&ch.json.state.gv===false&&ch.json.state.fast===false,'API: у шахматной комнаты свои поля состояния');
+  const chJoin=await httpJson(`${base}/api/rooms/${ch.json.code}/join`,'POST',{});
+  ok(chJoin.status===200&&chJoin.json.state.game==='chess'&&chJoin.json.state.status==='playing','API: второй игрок вошёл в шахматную комнату');
+  let chMove=await httpJson(`${base}/api/rooms/${ch.json.code}/move`,'POST',{side:'w',token:ch.json.token,move:{from:[6,4],to:[4,4]}});
+  ok(chMove.status===200,'API: шахматный ход e2-e4 принят');
+  let chState=await httpJson(`${base}/api/rooms/${ch.json.code}/state?side=w&token=${ch.json.token}`);
+  ok(chState.json.state.turn==='b'&&chState.json.state.board[4][4]==='P'&&chState.json.state.moveNo===1,'API: состояние шахматной комнаты обновилось');
+  chMove=await httpJson(`${base}/api/rooms/${ch.json.code}/move`,'POST',{side:'b',token:chJoin.json.token,move:{from:[1,4],to:[4,4]}});
+  ok(chMove.status===400,'API: недопустимый шахматный ход отклонён');
+  const chDel=await httpJson(`${base}/api/rooms/${ch.json.code}/delete`,'POST',{side:'w',token:ch.json.token});
+  ok(chDel.status===200,'API: шахматная комната удаляется');
 
   section('HTTP + SSE: партия двух игроков');
   r=await httpJson(base+'/api/rooms','POST',{gv:false});

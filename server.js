@@ -12,7 +12,7 @@ const crypto=require('crypto');
 const os=require('os');
 const {spawn}=require('child_process');
 const {
- createRoom,joinRoom,makeMove,resignRoom,requestRematch,cancelRematch,publicState,SIDES
+ createRoom,joinRoom,makeMove,resignRoom,requestRematch,cancelRematch,publicState,checkTimeout,SIDES
 }=require('./server/room-logic.js');
 const {version:VERSION}=require('./package.json');
 
@@ -127,7 +127,7 @@ async function handleApi(req,res,url,pathname,rooms){
   const body=await readJson(req);
   const code=makeCode(rooms);
   const tokenW=newToken();
-  const room=createRoom({code,tokenW,gv:body.gv===true,freeCap:body.freeCap===true,fast:body.fast===true,noKings:body.noKings===true});
+  const room=createRoom({code,tokenW,game:body.game==='chess'?'chess':'checkers',timer:body.timer,gv:body.gv===true,freeCap:body.freeCap===true,fast:body.fast===true,noKings:body.noKings===true});
   rooms.set(code,room);
   sendJson(res,201,{code,side:'w',token:tokenW,state:publicState(room)});
   return;
@@ -297,6 +297,15 @@ function createServer(options={}){
   });
  });
  server.rooms=rooms;
+ // проверяем часы партий: если у кого-то упал флажок — завершаем и рассылаем состояние
+ const timeoutTimer=setInterval(()=>{
+  const now=Date.now();
+  for(const room of rooms.values()){
+   if(checkTimeout(room,now)){try{broadcast(room)}catch(e){}}
+  }
+ },500);
+ if(timeoutTimer.unref)timeoutTimer.unref();
+ server.on('close',()=>clearInterval(timeoutTimer));
  return server;
 }
 

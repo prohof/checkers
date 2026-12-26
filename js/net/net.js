@@ -5,7 +5,7 @@ var NET_SAVE='checkers.net';
 var net={ // var, а не const: к объекту обращаются game.js и ui.js, загруженные раньше
  on:false,        // мы на экране сетевой партии
  code:null, side:null, token:null,
- state:null, moveNo:-1,
+ state:null, moveNo:-1, timerAt:0,
  es:null,         // EventSource
  sending:false,   // ход отправлен, ждём ответ сервера
  note:'',         // временное сообщение об ошибке в игре
@@ -75,7 +75,20 @@ async function netCreate(){
  const btn=$('netcreate');
  if(btn)btn.disabled=true;
  try{
-  const data=await netApi('POST','/api/rooms',{gv:$('give').checked,freeCap:$('freecap').checked,fast:$('fast').checked,noKings:$('nokings').checked});
+  const body={game:gameType,timer:Number($('timer').value)||0};
+  if(gameType==='checkers'){
+   body.gv=$('give').checked;body.freeCap=$('freecap').checked;
+   body.fast=$('fast').checked;body.noKings=$('nokings').checked;
+  }
+  const data=await netApi('POST','/api/rooms',body);
+  if(gameType==='chess'&&(!data||!data.state||data.state.game!=='chess')){
+   // старый запущенный сервер не знает про шахматы и создаёт шашки — не открываем чужую игру
+   if(data&&data.code&&data.token){
+    try{await netApi('POST',`/api/rooms/${encodeURIComponent(data.code)}/delete`,{side:data.side,token:data.token})}catch(e){}
+   }
+   netShowError('Сервер запущен старой версией и создал шашки вместо шахмат. Закройте окно сервера и снова запустите start-server.bat, затем обновите страницу.');
+   return;
+  }
   netEnter(data.code,data.side,data.token,data.state);
  }catch(e){netShowError(e.message)}
  finally{if(btn)btn.disabled=false}
@@ -99,14 +112,16 @@ async function netJoin(){
 }
 
 function netEnter(code,side,token,state){
+ if(state&&state.game&&typeof setGameType==='function')setGameType(state.game==='chess'?'chess':'checkers');
  net.on=true;
  net.code=code;net.side=side;net.token=token;
- net.state=null;net.moveNo=-1;net.sending=false;net.note='';net.checking=false;net.deleteAskUntil=0;
+ net.state=null;net.moveNo=-1;net.timerAt=0;net.sending=false;net.note='';net.checking=false;net.deleteAskUntil=0;
  netShowError('');netShowNotice('');
  netSaveSession();
+ if(typeof stopClockTick==='function')stopClockTick();
  gid++;busy=false;animUntil=0;sel=null;chain=null;match=null;over=null;winner=null;
  $('mode').value='net';
- hideOver();
+ hideOver();if(typeof hidePromo==='function')hidePromo();
  netApplyState(state,true);
  show(true);
  netOpenStream();
@@ -224,25 +239,40 @@ function netApplyState(state,initial){
  const prevBoard=board;
  const prevMoveNo=net.moveNo;
  const changed=!initial&&state.moveNo!==prevMoveNo;
- if(initial||changed||state.status==='over'||state.status==='waiting'){chain=null;sel=null}
+ const gm=state.game==='chess'?'chess':'checkers';
+ if(gameType!==gm&&typeof setGameType==='function')setGameType(gm);
+ if(initial||changed||state.status==='over'||state.status==='waiting'){
+  chain=null;sel=null;
+  if(typeof hidePromo==='function')hidePromo();
+ }
  net.state=state;
  net.moveNo=state.moveNo;
+ net.timerAt=Date.now();
  net.sending=false;
  if(changed)net.note='';
  board=state.board;
  turn=state.turn;
  half=state.half;
  last=state.last;
- gv=!!state.gv;
- freeCap=!!state.freeCap;  // условия комнаты — их проверяет сервер
- fastGame=!!state.fast;
- noKings=!!state.noKings;
+ if(gm==='chess'){
+  gv=false;freeCap=false;fastGame=false;noKings=false;
+  castling={wK:!!(state.castling&&state.castling.wK),wQ:!!(state.castling&&state.castling.wQ),
+   bK:!!(state.castling&&state.castling.bK),bQ:!!(state.castling&&state.castling.bQ)};
+  ep=Array.isArray(state.ep)?state.ep.slice():null;
+  rep=[];chessFull=state.full||1;
+ }else{
+  gv=!!state.gv;
+  freeCap=!!state.freeCap;  // условия комнаты — их проверяет сервер
+  fastGame=!!state.fast;
+  noKings=!!state.noKings;
+  castling={wK:true,wQ:true,bK:true,bQ:true};ep=null;rep=[];chessFull=1;
+ }
  over=state.over||null;
  winner=state.winner||null;
  match=null;
  human=net.side; // доска всегда в одной ориентации: белые внизу, чёрные сверху
  busy=false;
- moves=genMoves(board,turn,freeCap,{noKings});
+ moves=positionMoves();
  if(state.status!=='over')hideOver();
  render();
  let ad=0;
@@ -305,7 +335,7 @@ async function netAskRematch(){
 
 /* --- меню и возврат в партию --- */
 function netLeaveToMenu(){
- gid++;busy=false;chain=null;sel=null;
+ gid++;busy=false;chain=null;sel=null;if(typeof hidePromo==='function')hidePromo();
  netStopStream();
  net.on=false;net.sending=false;net.note='';net.deleteAskUntil=0;
  hideOver();
@@ -367,10 +397,14 @@ function netRenderControls(){
  const my=net.side==='w'?'за белых':'за чёрных';
  const link=location.origin+'/?room='+encodeURIComponent(st.code);
  const conds=[];
- if(st.gv)conds.push('поддавки');
- if(st.freeCap)conds.push('без обязательного взятия');
- if(st.fast)conds.push('быстрая партия');
- if(st.noKings)conds.push('без дамок');
+ if((st.game||'checkers')==='chess'){
+  conds.push('шахматы');
+ }else{
+  if(st.gv)conds.push('поддавки');
+  if(st.freeCap)conds.push('без обязательного взятия');
+  if(st.fast)conds.push('быстрая партия');
+  if(st.noKings)conds.push('без дамок');
+ }
  const condText=conds.length?' · '+conds.join(', '):'';
  let h=`<div>Комната <span class="code">${netEsc(st.code)}</span> · вы играете ${my}${condText}</div>`;
  if(st.status==='waiting'){
@@ -435,6 +469,7 @@ function netInitMenu(){
   room=(new URLSearchParams(location.search).get('room')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
  }catch(e){}
  if(room){
+  if(typeof openGameMenu==='function'&&$('chooser')&&!$('chooser').hidden)openGameMenu('checkers');
   if(code)code.value=room;
   netSwitchTab('net');
   const s=netLoadSession();

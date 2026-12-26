@@ -1,7 +1,7 @@
 # Выпуск релизов
 
-Версия проекта хранится в `package.json` (сейчас `1.1.0`), история изменений — в
-`CHANGELOG.md` в формате [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
+Версия проекта хранится в `package.json` (сейчас `1.4.0`), история изменений — в
+`CHANGELOG.md` в формате [Keep a Changelog](https://keepachangelog.com/ru/1.4.0/),
 нумерация — по [семантическому версионированию](https://semver.org/lang/ru/):
 `patch` — исправления, `minor` — новые возможности, `major` — несовместимые изменения.
 
@@ -20,12 +20,12 @@
    (без параметров он просто соберёт архив текущей версии, а версию не меняет).
    Если указать `--bump` без типа (`--bump 1.2.0`), будет установлена точная версия,
    она должна быть больше текущей.
-3. **Проверьте архив** `dist\shahki-v1.1.0.zip`: распакуйте в отдельную папку,
+3. **Проверьте архив** `dist\shahki-v1.4.0.zip`: распакуйте в отдельную папку,
    откройте `index.html` и запустите `start-server.bat`. Рядом лежит
-   `shahki-v1.1.0.zip.sha256` — контрольная сумма архива; сверить на Windows:
+   `shahki-v1.4.0.zip.sha256` — контрольная сумма архива; сверить на Windows:
 
    ```powershell
-   Get-FileHash dist\shahki-v1.1.0.zip -Algorithm SHA256
+   Get-FileHash dist\shahki-v1.4.0.zip -Algorithm SHA256
    ```
 
    Хэш должен совпасть с содержимым `.sha256` (первые 64 символа).
@@ -35,8 +35,8 @@
    ```bat
    git status
    git add -A
-   git commit -m "Release v1.1.0"
-   git tag -a v1.1.0 -m "Шашки v1.1.0"
+   git commit -m "Release v1.4.0"
+   git tag -a v1.4.0 -m "Шашки v1.4.0"
    git push --follow-tags
    ```
 
@@ -61,18 +61,18 @@
 
 Папка `shahki-vВЕРСИЯ/` со всем нужным для игры и сборки:
 
-- `index.html`, `css/`, `js/` — сама игра;
+- `index.html`, `css/`, `js/` — сама игра (включая `js/chess/` — правила и бота шахмат);
 - `server.js`, `server/`, `start-server.bat` — сервер для игры по локальной сети;
 - `README.md`, `docs/ARCHITECTURE.md`, `RELEASING.md`, `CHANGELOG.md`, `LICENSE`, `THIRD-PARTY.md`;
 - `package.json`, `tools/release.js`, `release.bat` — версия и сборка следующего релиза;
-- `tests/` — тесты `rules.test.js` и `net.test.js`.
+- `tests/` — тесты `rules.test.js`, `chess.test.js` и `net.test.js`.
 
 Не попадают: `.git/`, `dist/`, `node_modules/`, временные файлы.
 
 ## Перед сборкой
 
-- Тесты запускаются автоматически (`node tests/rules.test.js` и `node tests/net.test.js`);
-  при ошибке архив не собирается. Вручную то же самое: `node tests/rules.test.js`
-  и `node tests/net.test.js`.
+- Тесты запускаются автоматически (`node tests/rules.test.js`, `node tests/chess.test.js`
+  и `node tests/net.test.js`); при ошибке архив не собирается. Вручную то же самое:
+  `node tests/rules.test.js`, `node tests/chess.test.js` и `node tests/net.test.js`.
 - Нужен только Node.js 18+; сторонних пакетов у проекта нет.
 - Лицензия проекта — MIT (`LICENSE`); сведения о сторонних компонентах — в `THIRD-PARTY.md`.

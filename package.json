@@ -1,11 +1,11 @@
 {
   "name": "shahki",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "Русские шашки в браузере: против бота, вдвоём и по локальной сети",
+  "description": "Шахматы и русские шашки в браузере: бот, вдвоём и по локальной сети",
   "license": "MIT",
   "scripts": {
-    "test": "node tests/rules.test.js && node tests/net.test.js",
+    "test": "node tests/rules.test.js && node tests/chess.test.js && node tests/net.test.js",
     "release": "node tools/release.js"
   }
 }
